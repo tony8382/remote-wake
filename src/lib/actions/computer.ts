@@ -3,6 +3,11 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { revalidatePath } from "next/cache";
 import wol from "wake_on_lan";
+import net from "net";
+import { exec } from "child_process";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
 
 export interface Computer {
     id: string;
@@ -12,6 +17,7 @@ export interface Computer {
     port: number;
     description?: string;
     allowedUsers: string[];
+    isOnline?: boolean;
 }
 
 /**
@@ -28,6 +34,50 @@ export async function wakeComputer(macAddress: string) {
             }
         });
     });
+}
+
+/**
+ * Check if a computer is online (ICMP ping with TCP fallback)
+ */
+export async function checkComputerStatus(ip?: string, port: number = 9): Promise<boolean> {
+    if (!ip) return false;
+
+    // 1. Try ICMP Ping first (most reliable for "is it on?")
+    try {
+        const isWindows = process.platform === "win32";
+        const cmd = isWindows
+            ? `ping -n 1 -w 1000 ${ip}`
+            : `ping -c 1 -W 1 ${ip}`;
+
+        await execAsync(cmd);
+        return true;
+    } catch (pingError) {
+        // 2. Fallback to TCP ping if a specific non-WOL port is provided
+        if (port && port !== 9) {
+            return new Promise((resolve) => {
+                const socket = new net.Socket();
+                socket.setTimeout(1500);
+
+                socket.on('connect', () => {
+                    socket.destroy();
+                    resolve(true);
+                });
+
+                socket.on('timeout', () => {
+                    socket.destroy();
+                    resolve(false);
+                });
+
+                socket.on('error', () => {
+                    socket.destroy();
+                    resolve(false);
+                });
+
+                socket.connect(port, ip);
+            });
+        }
+        return false;
+    }
 }
 
 /**
@@ -96,10 +146,18 @@ export async function getComputers(userRole: "admin" | "user", uid: string) {
         }
 
         const snapshot = await query.orderBy("name").get();
-        const computers = snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-        })) as Computer[];
+        const computers = await Promise.all(snapshot.docs.map(async (doc) => {
+            const data = doc.data();
+            // Optional: Check online status if IP exists
+            // To avoid slow dashboard, you might want to do this on the client or in a separate call
+            // But for now, let's just return the data. 
+            // We'll add a separate action for status updates to be more performant.
+            return {
+                id: doc.id,
+                ...data,
+                isOnline: false, // Default to false, will be updated by client-side polling or manual refresh
+            } as Computer;
+        }));
 
         return computers;
     } catch (error) {

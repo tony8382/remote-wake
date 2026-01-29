@@ -8,16 +8,8 @@ import {
     GoogleAuthProvider,
     signOut as firebaseSignOut,
 } from "firebase/auth";
-import { auth, db } from "@/lib/firebase/config";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-
-interface UserProfile {
-    uid: string;
-    email: string | null;
-    displayName: string | null;
-    photoURL: string | null;
-    role: "admin" | "user";
-}
+import { auth } from "@/lib/firebase/config";
+import { syncUserProfile, UserProfile } from "@/lib/actions/user";
 
 interface AuthContextType {
     user: User | null;
@@ -44,24 +36,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             setUser(user);
             if (user) {
-                // Fetch or create user profile in Firestore
-                const userDocRef = doc(db, "users", user.uid);
-                const userDoc = await getDoc(userDocRef);
-
-                if (userDoc.exists()) {
-                    setProfile(userDoc.data() as UserProfile);
-                } else {
-                    // Create default user profile
-                    const newProfile: UserProfile = {
-                        uid: user.uid,
-                        email: user.email,
-                        displayName: user.displayName,
-                        photoURL: user.photoURL,
-                        role: "user", // Default role is user
-                    };
-                    await setDoc(userDocRef, newProfile);
-                    setProfile(newProfile);
-                }
+                // Sync profile via server action
+                const profileData = await syncUserProfile({
+                    uid: user.uid,
+                    email: user.email,
+                    displayName: user.displayName,
+                    photoURL: user.photoURL,
+                });
+                setProfile(profileData);
             } else {
                 setProfile(null);
             }

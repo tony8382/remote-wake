@@ -1,9 +1,6 @@
 "use client";
 
-import React from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
+import { Button } from "@/components/ui/button";
 import {
     Dialog,
     DialogContent,
@@ -15,18 +12,21 @@ import {
 import {
     Form,
     FormControl,
-    FormDescription,
     FormField,
     FormItem,
     FormLabel,
-    FormMessage,
+    FormMessage
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Computer, addComputer, updateComputer, getAllUsers } from "@/lib/actions/computer";
-import { toast } from "sonner";
-import { IconDeviceDesktop, IconSearch, IconUsers, IconCheck } from "@tabler/icons-react";
+import { useI18n } from "@/context/i18n-context";
+import { Computer, addComputer, getAllUsers, updateComputer } from "@/lib/actions/computer";
 import { cn } from "@/lib/utils";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { IconCheck, IconDeviceDesktop, IconUsers } from "@tabler/icons-react";
+import React from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import * as z from "zod";
 
 const formSchema = z.object({
     name: z.string().min(2, "Name must be at least 2 characters."),
@@ -43,21 +43,23 @@ interface AddDeviceDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     device?: Computer | null;
+    onSuccess?: () => void;
 }
 
-export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogProps) {
+export function AddDeviceDialog({ open, onOpenChange, device, onSuccess }: AddDeviceDialogProps) {
     const isEditing = !!device;
+    const { t } = useI18n();
     const [allUsers, setAllUsers] = React.useState<any[]>([]);
 
     const form = useForm<FormValues>({
-        resolver: zodResolver(formSchema),
+        resolver: zodResolver(formSchema) as any,
         defaultValues: {
-            name: "",
-            macAddress: "",
-            ipAddress: "",
-            port: 9,
-            description: "",
-            allowedUsers: [],
+            name: device?.name || "",
+            macAddress: device?.macAddress || "",
+            ipAddress: device?.ipAddress || "",
+            port: device?.port || 9,
+            description: device?.description || "",
+            allowedUsers: device?.allowedUsers || [],
         },
     });
 
@@ -91,32 +93,34 @@ export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogP
         }
     }, [device, form]);
 
-    const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    const onSubmit = async (values: FormValues) => {
         try {
             if (isEditing && device) {
                 const result = await updateComputer(device.id, values);
                 if (result.success) {
-                    toast.success("Device updated successfully.");
+                    toast.success(t("updateSuccess"));
+                    onSuccess?.();
                     onOpenChange(false);
                 } else {
-                    toast.error("Failed to update device.");
+                    toast.error(t("updateError"));
                 }
             } else {
                 const result = await addComputer(values);
                 if (result.success) {
-                    toast.success("Device added successfully.");
+                    toast.success(t("addSuccess"));
+                    onSuccess?.();
                     onOpenChange(false);
                 } else {
-                    toast.error("Failed to add device.");
+                    toast.error(t("addError"));
                 }
             }
         } catch (error) {
-            toast.error("An unexpected error occurred.");
+            toast.error(t("unexpectedError"));
         }
     };
 
     const toggleUser = (uid: string) => {
-        const current = form.getValues("allowedUsers");
+        const current = form.getValues("allowedUsers") || [];
         if (current.includes(uid)) {
             form.setValue("allowedUsers", current.filter(id => id !== uid));
         } else {
@@ -126,17 +130,17 @@ export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogP
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[550px] bg-card border-white/10 shadow-2xl rounded-3xl pb-8 max-h-[90vh] overflow-y-auto">
+            <DialogContent className="sm:max-w-[550px] bg-card border-border shadow-2xl rounded-3xl pb-8 max-h-[90vh] overflow-y-auto">
                 <DialogHeader className="space-y-4">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
                             <DialogTitle className="text-2xl font-bold tracking-tight">
-                                {isEditing ? "Update Device" : "Add New Device"}
+                                {isEditing ? t("updateDevice") : t("addDevice")}
                             </DialogTitle>
                             <DialogDescription className="text-muted-foreground">
                                 {isEditing
-                                    ? "Update the configuration for this remote machine."
-                                    : "Register a new computer for remote management. Ensure the device supports Wake-on-LAN."
+                                    ? t("updateMachineConfig")
+                                    : t("registerNewMachine")
                                 }
                             </DialogDescription>
                         </div>
@@ -146,14 +150,18 @@ export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogP
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                         <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                                <IconDeviceDesktop className="w-4 h-4 text-blue-500" />
+                                <h4 className="text-xs font-black uppercase tracking-[0.2em] text-foreground">{t("machineDetails")}</h4>
+                            </div>
                             <FormField
                                 control={form.control}
                                 name="name"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">Device Name</FormLabel>
+                                        <FormLabel className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">{t("deviceName")}</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="e.g. Office Workstation 01" {...field} className="h-12 bg-white/[0.02] border-white/10 rounded-xl focus:ring-blue-500/20" />
+                                            <Input placeholder="e.g. Office Workstation 01" {...field} className="h-12 bg-accent/20 border-border rounded-xl focus:ring-blue-500/20" />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -165,9 +173,9 @@ export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogP
                                 name="macAddress"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">MAC Address</FormLabel>
+                                        <FormLabel className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">{t("macAddressLabel")}</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="00:1A:2B:3C:4D:5E" {...field} className="h-12 bg-white/[0.02] border-white/10 rounded-xl font-mono focus:ring-blue-500/20" />
+                                            <Input placeholder="00:1A:2B:3C:4D:5E" {...field} className="h-12 bg-accent/20 border-border rounded-xl font-mono focus:ring-blue-500/20" />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -180,9 +188,9 @@ export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogP
                                     name="ipAddress"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">IP or Hostname</FormLabel>
+                                            <FormLabel className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">{t("ipAddressLabel")}</FormLabel>
                                             <FormControl>
-                                                <Input placeholder="192.168.1.10" {...field} className="h-12 bg-white/[0.02] border-white/10 rounded-xl focus:ring-blue-500/20" />
+                                                <Input placeholder="192.168.1.10" {...field} className="h-12 bg-accent/20 border-border rounded-xl focus:ring-blue-500/20" />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -193,9 +201,9 @@ export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogP
                                     name="port"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">Port</FormLabel>
+                                            <FormLabel className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">{t("portLabel")}</FormLabel>
                                             <FormControl>
-                                                <Input type="number" {...field} className="h-12 bg-white/[0.02] border-white/10 rounded-xl focus:ring-blue-500/20" />
+                                                <Input type="number" {...field} className="h-12 bg-accent/20 border-border rounded-xl focus:ring-blue-500/20" />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -205,16 +213,18 @@ export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogP
                         </div>
 
                         {/* Access Management */}
-                        <div className="space-y-4 pt-4 border-t border-white/[0.05]">
-                            <div className="flex items-center gap-2">
-                                <IconUsers className="w-4 h-4 text-blue-500" />
-                                <h4 className="text-xs font-black uppercase tracking-[0.2em] text-white">Access Management</h4>
-                            </div>
-                            <div className="bg-white/[0.01] border border-white/5 rounded-2xl overflow-hidden divide-y divide-white/[0.03]">
-                                {allUsers.length === 0 ? (
-                                    <div className="p-4 text-center text-xs text-muted-foreground italic">No other registered users found.</div>
-                                ) : (
-                                    allUsers.map((u) => (
+                        <div className="flex items-center gap-2">
+                            <IconUsers className="w-4 h-4 text-blue-500" />
+                            <h4 className="text-xs font-black uppercase tracking-[0.2em] text-foreground">{t("accessManagement")}</h4>
+                        </div>
+                        <div className="bg-muted/10 border border-border rounded-2xl overflow-hidden divide-y divide-border/50">
+                            {allUsers.length === 0 ? (
+                                <div className="p-4 text-center text-xs text-muted-foreground italic">{t("noOtherUsers")}</div>
+                            ) : (
+                                allUsers.map((u) => {
+                                    const allowed = form.watch("allowedUsers") || [];
+                                    const isSelected = allowed.includes(u.uid);
+                                    return (
                                         <div
                                             key={u.uid}
                                             className="p-3 flex items-center justify-between hover:bg-white/[0.02] transition-colors cursor-pointer"
@@ -235,25 +245,25 @@ export function AddDeviceDialog({ open, onOpenChange, device }: AddDeviceDialogP
                                             </div>
                                             <div className={cn(
                                                 "w-5 h-5 rounded-md border transition-all flex items-center justify-center",
-                                                form.watch("allowedUsers").includes(u.uid)
+                                                isSelected
                                                     ? "bg-blue-600 border-blue-600 text-white"
-                                                    : "border-white/10 bg-transparent"
+                                                    : "border-border bg-transparent"
                                             )}>
-                                                {form.watch("allowedUsers").includes(u.uid) && <IconCheck className="w-3.5 h-3.5 stroke-[3]" />}
+                                                {isSelected && <IconCheck className="w-3.5 h-3.5 stroke-[3]" />}
                                             </div>
                                         </div>
-                                    ))
-                                )}
-                            </div>
-                            <p className="text-[10px] text-muted-foreground">Selected users will be able to send Wake-on-LAN signals to this device.</p>
+                                    );
+                                })
+                            )}
                         </div>
+                        <p className="text-[10px] text-muted-foreground">{t("allowedUsersDescription")}</p>
 
-                        <DialogFooter className="pt-6 border-t border-white/[0.05] gap-3">
+                        <DialogFooter className="pt-6 border-t border-border gap-3">
                             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} className="h-12 px-8 rounded-xl font-bold">
-                                Cancel
+                                {t("cancel")}
                             </Button>
-                            <Button type="submit" className="h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold shadow-lg shadow-blue-500/20">
-                                {isEditing ? "Save Changes" : "Add Device"}
+                            <Button type="submit" className="h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold shadow-lg shadow-blue-500/20 text-white">
+                                {isEditing ? t("saveChanges") : t("addDevice")}
                             </Button>
                         </DialogFooter>
                     </form>
