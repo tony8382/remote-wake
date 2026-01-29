@@ -33,21 +33,21 @@
 ### 網路拓撲圖
 ```mermaid
 graph LR
-    User((使用者)) -- HTTPS --- CF[Cloudflare Edge]
+    User((使用者)) -- HTTPS --- CF["Cloudflare Edge"]
     
-    subgraph LAN_Home [區域網路 (Intranet)]
+    subgraph LAN_Home ["區域網路 (Intranet)"]
         direction TB
-        CFTunnel[Cloudflare Tunnel Client]
-        App[RemoteWake Web App]
-        Target1[目標電腦 A]
-        Target2[目標電腦 B]
+        CFTunnel["Cloudflare Tunnel Client"]
+        App["RemoteWake Web App"]
+        Target1["目標電腦 A"]
+        Target2["目標電腦 B"]
         
         CFTunnel <--> App
-        App -- Magic Packet (UDP 9) --> Target1
-        App -- Magic Packet (UDP 9) --> Target2
+        App -- "Magic Packet (UDP 9)" --> Target1
+        App -- "Magic Packet (UDP 9)" --> Target2
     end
     
-    CF <== 加密隧道 ==> CFTunnel
+    CF <== "加密隧道" ==> CFTunnel
 ```
 
 ### 為什麼選擇 Cloudflare Tunnel 而非傳統 NAT？
